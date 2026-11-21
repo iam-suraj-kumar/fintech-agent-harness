@@ -1,0 +1,6 @@
+{
+  "name": "analyst-desk-slides",
+  "private": true,
+  "description": "Builds docs/Analyst_Desk_talk.pptx: node build_deck.js && python add_animations.py",
+  "dependencies": { "pptxgenjs": "3.12.0" }
+}

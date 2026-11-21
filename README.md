@@ -14,31 +14,79 @@ before finalizing it.
 
 **Demo output for illustration only — not investment advice.**
 
-## Requirements
+## How to run it
 
-- Python 3.11+
-- [`uv`](https://docs.astral.sh/uv/) — dependency management and the venv.
-  Install with `curl -LsSf https://astral.sh/uv/install.sh | sh` or
-  `brew install uv` if you don't already have it.
-- An `OPENAI_API_KEY` (the lead and all three subagents run on
-  `openai:gpt-4o-mini`) — get one at
-  [platform.openai.com](https://platform.openai.com/api-keys).
-- Optionally, a [LangSmith](https://smith.langchain.com) API key for
-  tracing (see [Guardrails](#guardrails) below) — not required to run the
-  demo.
+Start with the notebooks, which explain each piece step by step, then use
+the command-line demo (`run.py`) for the live terminal experience.
 
-## Setup
+| Way | Needs | Best for |
+|---|---|---|
+| [Google Colab](#1-google-colab-no-install) | a browser and a model key | trying it with nothing installed |
+| [Notebooks on your machine](#2-notebooks-on-your-machine) | Python 3.11+, `uv`, a key | learning, editing the code |
+| [Command line](#3-command-line-the-live-demo) | the same | the live demo: plan panel, approval prompt |
+
+**Model key:** a free [Google Gemini key](https://aistudio.google.com/apikey)
+(Get API key → Create API key), or an [OpenAI key](https://platform.openai.com/api-keys).
+Notebook 00 needs no key at all.
+
+**Free-tier limit:** a free Gemini key allows about 20 model calls per model
+per day, and one full memo takes about 15-20 (the run summary prints the
+exact count). A `429 RESOURCE_EXHAUSTED` error means the quota is used up:
+switch to `gemini-3.8-flash` (it has its own quota), wait a day, or enable
+billing. A `503 UNAVAILABLE` means Google's servers are busy: retry, or
+switch model.
+
+### 1. Google Colab (no install)
+
+1. Open a notebook with its button below (start with 00, go in order).
+2. Add your key once: click the **key icon** (Secrets) in Colab's left
+   sidebar → **Add new secret** → name `GEMINI_API_KEY`, paste the key,
+   switch on **Notebook access**. *Using OpenAI?* Add `OPENAI_API_KEY`
+   instead and set the **LLM_PROVIDER** dropdown in the first cell to `openai`.
+3. **Runtime → Run all** (click **Run anyway** if Colab warns the notebook
+   isn't from Google).
+
+| Notebook | Open | What it covers | Key? | Model calls |
+|---|---|---|---|---|
+| 00_start_here | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iam-suraj-kumar/fintech-agent-harness/blob/develop-gemini/notebooks/00_start_here.ipynb) | the problem, the data, the lead and its analysts, skill and memory, the compiled graph | no | 0 |
+| 01_one_analyst | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iam-suraj-kumar/fintech-agent-harness/blob/develop-gemini/notebooks/01_one_analyst.ipynb) | one analyst on its own: a ReAct agent choosing its tools | yes | ~3 |
+| 02_full_desk | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iam-suraj-kumar/fintech-agent-harness/blob/develop-gemini/notebooks/02_full_desk.ipynb) | the whole desk: plan, delegate, pause for your approval, publish | yes | ~15-20 |
+| 03_guardrails_and_memory | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iam-suraj-kumar/fintech-agent-harness/blob/develop-gemini/notebooks/03_guardrails_and_memory.ipynb) | token budget, approval gates, permissions, memory | yes | ~1 |
+
+The first cell sets everything up by itself (about a minute the first time):
+it clones this repo, installs `requirements.txt`, and reads your key. If
+Colab asks to restart the session or a later cell fails to import, use
+**Runtime → Restart session**, then **Run all** again.
+
+### 2. Notebooks on your machine
+
+You need Python 3.11+ and [`uv`](https://docs.astral.sh/uv/)
+(`curl -LsSf https://astral.sh/uv/install.sh | sh` or `brew install uv`).
 
 ```bash
-uv sync                # creates .venv and installs the locked dependencies
-cp .env.example .env   # then fill in OPENAI_API_KEY
+git clone -b develop-gemini https://github.com/iam-suraj-kumar/fintech-agent-harness.git
+cd fintech-agent-harness
+uv sync                # creates .venv with the locked dependencies (incl. Jupyter)
+cp .env.example .env   # then put your key after GEMINI_API_KEY=
+uv run jupyter lab notebooks/
 ```
 
-`uv sync` reads `pyproject.toml`/`uv.lock` and manages `.venv` for you —
-no manual `pip install` step, and no separate `venv` creation. Re-run it
-any time `pyproject.toml` changes.
+| Notebook | What it covers | Key? |
+|---|---|---|
+| `00_start_here.ipynb` | the problem, the data, the lead and its analysts, skill and memory, the compiled graph | no |
+| `01_one_analyst.ipynb` | one analyst on its own: a ReAct agent choosing its tools | yes |
+| `02_full_desk.ipynb` | the whole desk: plan, delegate, pause for your approval, publish | yes |
+| `03_guardrails_and_memory.ipynb` | token budget, approval gates, permissions, memory | yes |
 
-## Run it
+Each notebook's first cell has **LLM_PROVIDER** and **LLM_MODEL** settings
+that override `.env`. The notebooks are generated by
+`scripts/make_notebooks.py`: edit that, then run
+`uv run python scripts/make_notebooks.py notebooks`.
+
+No `uv`? `requirements.txt` is pinned from `uv.lock`:
+`python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt jupyterlab`.
+
+### 3. Command line (the live demo)
 
 ```bash
 uv run python run.py COST
@@ -66,6 +114,23 @@ CLI flags (`uv run python run.py --help` for the full list):
 | `--max-tokens` | 200,000 | Abort the run if cumulative token usage crosses this cap |
 | `--require-approval` | `publish_memo,save_house_preference` | Comma-separated tool names to gate behind human approval |
 
+### Choosing a model
+
+Every agent (the lead and all three analysts) gets its model from
+`llm.py: get_llm()`. Settings in `.env`:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `LLM_PROVIDER` | `gemini` | `gemini` or `openai` |
+| `GEMINI_API_KEY` | (none) | needed when the provider is `gemini` |
+| `OPENAI_API_KEY` | (none) | needed when the provider is `openai` |
+| `LLM_MODEL` | `gemini-3.5-flash` / `gpt-4o-mini` | override the model for every agent |
+
+Gemini runs with thinking off (the agents mostly make tool calls), and
+every call retries rate-limit and overload errors with backoff. Building the
+agent never calls the model, so `graph.py` and the structural tests work
+without a key.
+
 ## Guardrails
 
 Things worth knowing about for anyone extending this past a demo:
@@ -90,13 +155,13 @@ Things worth knowing about for anyone extending this past a demo:
   input/output at every step, across the lead and all three subagents, no
   code changes required.
 - **Evals** — `tests/test_agent_smoke.py` runs real end-to-end research +
-  memo cycles against `OPENAI_API_KEY` and checks the output, not just that
+  memo cycles against your configured model and checks the output, not just that
   it didn't crash: all six required sections present (`_assert_valid_memo`),
   the disclaimer line verbatim, no definitive buy/sell language anywhere in
   the memo (the one rule `skills/memo-house-style/SKILL.md` cares most
   about), and that the human-in-the-loop gates actually pause the run when
-  configured to. Run with `uv run pytest` (needs `OPENAI_API_KEY` for the
-  live-agent tests; those skip cleanly without it, the rest always run).
+  configured to. Run with `uv run pytest` (the live-agent tests need the
+  provider's key and skip cleanly without it; the rest always run).
 - **Capability scoping** — `FilesystemPermission` denies writes to
   `/skills/` and `/memory/`, and the agent's toolset is a fixed allowlist —
   there's no dynamic tool-loading for a "capability scoping" concern to
@@ -180,7 +245,7 @@ node/middleware pipeline, not the conceptual diagrams above — via
 `langgraph dev`, no LangSmith account); paste it into a fenced
 ` ```mermaid ` block (GitHub renders it natively) or
 [mermaid.live](https://mermaid.live) for an image. Building the agent
-only constructs the graph, so this doesn't need a real `OPENAI_API_KEY`.
+only constructs the graph, so this doesn't need an API key.
 (`langgraph dev`/Studio was deliberately dropped from this repo earlier —
 its single-worker dev server hit reproducible deadlocks on this exact
 workload — so this is the supported way to see the graph, not that.)
@@ -220,20 +285,24 @@ has a single reason to change:
 
 ```
 pyproject.toml / uv.lock            # deps (uv-managed), pytest config
-.env.example                        # OPENAI_API_KEY, optional LangSmith vars
+.env.example                        # LLM_PROVIDER, GEMINI_API_KEY / OPENAI_API_KEY, LLM_MODEL, LangSmith vars
+llm.py                              # get_llm(): Gemini (default) or OpenAI chat model for every agent
+requirements.txt                    # pinned from uv.lock, for pip / Colab
 agent.py                            # create_deep_agent(...), subagent configs, interrupt_on
 tools.py                            # read_filing/read_news/read_financials/compute_ratios/publish_memo/save_house_preference
 paths.py                            # data/memory file locations, ticker resolution
 guardrails.py                       # token budget, recursion limit, pricing table
 progress.py                         # rich rendering: live tool/LLM call progress (automatic callback)
 approval.py                         # rich rendering: human-in-the-loop approval prompts (explicit call)
-run.py                              # CLI entrypoint (argparse + orchestration), the only way to run the demo
+run.py                              # CLI entrypoint (argparse + orchestration)
 graph.py                            # prints the compiled graph as Mermaid text, no server needed
 data/snapshots/                     # real, sourced data (Costco FY2025 10-K, NVIDIA FY2026 10-K, current news)
   COST/filing_10k.md, news.md, financials.json
   NVDA/filing_10k.md, news.md, financials.json
 skills/memo-house-style/SKILL.md    # progressive-disclosure memo formatting rules
 memory/AGENTS.md                    # persistent house preferences, editable by the agent
+notebooks/                          # 00-03 walkthrough notebooks (generated; diagrams/ holds their images)
+scripts/make_notebooks.py           # generates notebooks/
 tests/                              # pytest suite — structural tests + live-agent evals
 docs/architecture.html              # detailed diagrams: execution flow, components, branching/guardrails
 docs/superpowers/specs/

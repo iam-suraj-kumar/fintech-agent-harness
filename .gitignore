@@ -12,3 +12,7 @@ memo/
 .tokensave/tokensave.db-shm
 .tokensave/tokensave.db-wal
 .claude/.headroom_wrap_marker.json
+docs/slides_src/node_modules/
+docs/slides_src/base.pptx
+.ipynb_checkpoints/
+.DS_Store

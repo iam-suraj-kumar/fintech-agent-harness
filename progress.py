@@ -48,6 +48,7 @@ class DemoCallbackHandler(BaseCallbackHandler):
         self.input_tokens = 0
         self.output_tokens = 0
         self.cost_usd = 0.0
+        self.llm_calls = 0  # model requests: what free-tier daily quotas count
         self.unpriced_models: set[str] = set()
 
     def _nested_label(self, parent_run_id):
@@ -91,6 +92,7 @@ class DemoCallbackHandler(BaseCallbackHandler):
         self.console.print(f"[bold red]✗ {label}failed: {error}[/bold red]")
 
     def on_llm_end(self, response, *, run_id, parent_run_id=None, **kwargs):
+        self.llm_calls += 1
         for generation_list in response.generations:
             for generation in generation_list:
                 message = getattr(generation, "message", None)
@@ -123,7 +125,7 @@ class DemoCallbackHandler(BaseCallbackHandler):
         if self.unpriced_models:
             cost_note += f" (no price on file for {', '.join(sorted(self.unpriced_models))})"
         self.console.print(
-            f"[dim]tokens: {self.input_tokens:,} in / {self.output_tokens:,} out "
+            f"[dim]model calls: {self.llm_calls} · tokens: {self.input_tokens:,} in / {self.output_tokens:,} out "
             f"/ {self.total_tokens:,} total{cost_note}[/dim]"
         )
 

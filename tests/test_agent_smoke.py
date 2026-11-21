@@ -6,9 +6,16 @@ import pytest
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.types import Command
 
+from dotenv import load_dotenv
+
+from llm import api_key_var
+from paths import REPO_ROOT
+
+load_dotenv(REPO_ROOT / ".env")
+
 pytestmark = pytest.mark.skipif(
-    not os.environ.get("OPENAI_API_KEY"),
-    reason="requires OPENAI_API_KEY for a real LLM call",
+    not os.environ.get(api_key_var()),
+    reason=f"requires {api_key_var()} for a real LLM call",
 )
 
 # Required sections from skills/memo-house-style/SKILL.md, in order.
@@ -43,9 +50,8 @@ def _assert_valid_memo(content: str) -> None:
 
 @pytest.mark.parametrize("ticker", ["COST", "NVDA"])
 def test_full_run_produces_approved_memo(tmp_path, monkeypatch, ticker):
-    # Imported here, not at module level: importing `agent` constructs the
-    # OpenAI client immediately, which would blow up at collection time
-    # (before skipif can apply) when OPENAI_API_KEY is unset.
+    # Imported here, not at module level, so collecting this file stays cheap
+    # and never depends on the model client when the tests are skipped.
     from agent import build_agent
 
     monkeypatch.chdir(tmp_path)

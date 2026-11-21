@@ -4,9 +4,7 @@ from dotenv import load_dotenv
 from deepagents import create_deep_agent
 from deepagents.backends import CompositeBackend, FilesystemBackend
 from deepagents.middleware.filesystem import FilesystemPermission
-from langchain_openai import ChatOpenAI
-from pydantic import SecretStr
-
+from llm import get_llm
 from paths import REPO_ROOT
 
 load_dotenv(REPO_ROOT / ".env")
@@ -31,22 +29,11 @@ WORKSPACE_ROOT = "workspace"
 # architecturally-impossible single request, not just a slow one. Dropping
 # the read-back (see LEAD_SYSTEM_PROMPT step 3/4 — the lead now synthesizes
 # directly from what task() already returned) cut that same call to ~9-10K
-# tokens, well under the cap. LEAD_MODEL is currently gpt-4o-mini (mini was
-# never confirmed reliable at this step on its own merits before the
-# read-back fix — only suspected to also be a context-bloat casualty).
-# Bump this to a larger model if mini turns out unreliable here on a clean
-# test; the request-size blocker that made gpt-4o hit this account's TPM
-# cap is already fixed either way.
-# Routed through Portkey's gateway (portkey.ai) instead of calling OpenAI
-# directly, for request logging/observability on the TPM-cap issue above.
-# The "@demo-fintech" provider slug is configured in the Portkey dashboard's
-# Model Catalog and carries the underlying OpenAI credential, so no
-# OPENAI_API_KEY is needed here — only PORTKEY_API_KEY.
-SUBAGENT_MODEL = ChatOpenAI(
-    model=os.environ["LLM_MODEL"],
-    base_url="https://api.portkey.ai/v1",
-    api_key=SecretStr(os.environ["PORTKEY_API_KEY"]),
-)
+# tokens, well under the cap. (All of this was observed on OpenAI's
+# gpt-4o / gpt-4o-mini, before Gemini became the default.)
+# One model for the lead and all three subagents: Gemini by default, or
+# OpenAI, chosen with LLM_PROVIDER / LLM_MODEL in .env (see llm.py).
+SUBAGENT_MODEL = get_llm()
 LEAD_MODEL = SUBAGENT_MODEL
 
 FILINGS_ANALYST = {

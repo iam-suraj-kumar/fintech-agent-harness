@@ -1,7 +1,7 @@
 """Print the compiled graph as Mermaid text — no server, no LangGraph Studio.
 
 Building the agent only constructs the graph, it doesn't call the model, so
-this doesn't need a real OPENAI_API_KEY.
+this doesn't need an API key.
 
     uv run python graph.py                    # print to stdout
     uv run python graph.py > docs/graph.mmd    # save for later
