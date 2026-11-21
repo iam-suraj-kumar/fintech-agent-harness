@@ -138,7 +138,7 @@ Things worth knowing about for anyone extending this past a demo:
 - **Token budget** — `--max-tokens` (default 200,000) aborts the run the
   moment cumulative usage across the lead and all three subagents crosses
   the cap, instead of letting a stuck agent keep spending. `run.py` also
-  sets a `recursion_limit` of 50 super-steps as a second, cheaper backstop
+  sets a `recursion_limit` of 100 graph steps (about 25 lead turns) as a second, cheaper backstop
   against genuine infinite loops. Both are single-user, single-run knobs —
   this is a CLI demo, not a multi-tenant service, so "per request / per
   user / global" collapses to one. Both live in `guardrails.py`.

@@ -68,6 +68,11 @@ ROOT = Path.cwd().parent if Path.cwd().name == "notebooks" else Path.cwd()
 os.chdir(ROOT)
 sys.path.insert(0, str(ROOT))
 warnings.filterwarnings("ignore")
+import logging
+
+# LangChain logs "Error in ... callback" before re-raising a guardrail exception
+# (e.g. the token budget); the notebook prints the exception itself, as run.py does.
+logging.getLogger("langchain_core.callbacks.manager").setLevel(logging.ERROR)
 
 from dotenv import load_dotenv
 
@@ -445,6 +450,7 @@ This is what `run.py` does. The callback handler prints the plan, each delegatio
 '''),
     code('''
 import uuid
+from pathlib import Path
 
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.types import Command
@@ -455,6 +461,7 @@ from guardrails import DEFAULT_MAX_TOKENS, RECURSION_LIMIT
 from progress import DemoCallbackHandler
 
 TICKER = "COST"  # or "NVDA"
+Path("memo", f"{TICKER}.md").unlink(missing_ok=True)  # so Part 4 only shows a memo from this run
 
 console = Console()
 agent = build_agent(checkpointer=MemorySaver())
@@ -577,7 +584,7 @@ handler.print_usage_summary()
 print(f"\\ndefaults: max_tokens={DEFAULT_MAX_TOKENS:,} per run, recursion_limit={RECURSION_LIMIT} steps")
 '''),
     md('''
-**What to notice:** one call was enough to cross 1,000 tokens (the lead's system prompt and tool definitions alone are several thousand). The real default is 200,000; a clean run uses about 95,000. `recursion_limit` is a second, cheaper backstop against loops: LangGraph stops after that many steps.
+**What to notice:** one call was enough to cross 1,000 tokens (the lead's system prompt and tool definitions alone are several thousand). The real default is 200,000; a clean run uses about 95,000-130,000. `recursion_limit` (100 graph steps, about 25 lead turns) is a second, cheaper backstop against loops.
 
 ---
 ## Part 3 · Approval gates and permissions

@@ -20,10 +20,14 @@ PRICING_PER_MILLION_TOKENS = {
 # has in context despite being told not to.
 DEFAULT_MAX_TOKENS = 200_000
 
-# A super-step is one model-then-tools tick; a clean run takes roughly
-# 10-16. 50 gives headroom for a reject-and-retry cycle or two while still
-# catching a genuine infinite loop long before it burns real money.
-RECURSION_LIMIT = 50
+# LangGraph counts graph steps, and each lead turn is four of them: the model,
+# TodoListMiddleware.after_model, HumanInTheLoopMiddleware.after_model, then the
+# tools. A run that delegates in parallel needs ~10-12 turns (~40-48 steps); a
+# model that delegates one analyst at a time and re-reads its findings needs
+# more (gpt-4o-mini hit 50 that way before publishing). 100 steps (~25 turns)
+# leaves room for that and a reject-and-retry cycle while still stopping a
+# genuine loop; the token budget above stays the main cost cap.
+RECURSION_LIMIT = 100
 
 
 class TokenBudgetExceeded(Exception):

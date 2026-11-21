@@ -293,7 +293,7 @@ function codePanel(slide, name, px, header, lines, size = 22) {
 
   const guards = [
     ["a5_budget", "Token budget", "200K per run (a clean run ≈ 95K); the callback stops the run the moment it's crossed", COL.box, COL.boxLine],
-    ["a6_recursion", "Recursion limit", "50 steps: a cheap backstop against loops", COL.box, COL.boxLine],
+    ["a6_recursion", "Recursion limit", "100 graph steps (~25 turns): a cheap backstop against loops", COL.box, COL.boxLine],
     ["a7_gates", "Approval gates", "publish_memo and save_house_preference by default; --require-approval to change", COL.orangeTint, COL.orange],
     ["a8_perms", "Permissions", "FilesystemPermission: no writes to /skills/ or /memory/ through file tools", COL.box, COL.boxLine],
   ];
