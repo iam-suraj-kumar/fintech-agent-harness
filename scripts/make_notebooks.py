@@ -51,9 +51,15 @@ if "google.colab" in sys.modules:
         subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", str(REPO / "requirements.txt")], check=True)
         print("Done. If a later cell fails to import, use Runtime > Restart session and run this cell again.")
     else:
+        head = lambda: subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"], capture_output=True, text=True).stdout
+        before = head()
         pulled = subprocess.run(["git", "-C", str(REPO), "pull", "-q", "--ff-only"], capture_output=True, text=True)
         if pulled.returncode != 0:
             print("Colab: could not update the repo:", pulled.stderr.strip())
+        elif head() != before and any(name in sys.modules for name in ("agent", "tools", "llm", "middleware")):
+            # Python keeps already-imported modules in memory, so the new code isn't used yet.
+            raise SystemExit("Colab: pulled newer code, but this session already imported the old version. "
+                             "Use Runtime > Restart session, then Run all.")
     os.chdir(REPO)
     from google.colab import userdata  # keys live under the key icon (Secrets) in the sidebar
 
