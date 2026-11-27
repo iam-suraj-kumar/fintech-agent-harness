@@ -366,7 +366,7 @@ flowchart LR
 ---
 ## Part 2 · Run the financials analyst
 
-`create_agent` (LangChain) builds a ReAct agent from a model, a list of tools and a system prompt. Here it gets exactly the financials analyst's config from `agent.py`:
+`create_agent` (LangChain) builds a ReAct agent from a model, a list of tools and a system prompt. Here it gets exactly the financials analyst's config from `agent.py`, including its middleware: `DedupeToolCalls` (in `middleware.py`) drops a tool call that exactly repeats another one in the same reply.
 '''),
     code('''
 from langchain.agents import create_agent
@@ -377,6 +377,7 @@ analyst = create_agent(
     model=SUBAGENT_MODEL,
     tools=FINANCIALS_ANALYST["tools"],
     system_prompt=FINANCIALS_ANALYST["system_prompt"],
+    middleware=FINANCIALS_ANALYST["middleware"],  # [DedupeToolCalls()]
 )
 print("SYSTEM PROMPT:", FINANCIALS_ANALYST["system_prompt"])
 
@@ -415,7 +416,7 @@ for message in result["messages"]:
     md('''
 **What to notice:**
 - Nobody told the model the order of calls: it read the tools' descriptions and chose `read_financials`, then `compute_ratios` on the result.
-- A model can request **several tool calls in one turn**; they run in parallel. Sometimes it requests the **same** call twice (`gpt-4o-mini` occasionally does this with `read_financials`): both run, and the duplicate only adds a little to the next call's context. It's a model quirk, not a bug. Parallel calls are worth keeping: they are how the lead sends work to all three analysts at once.
+- A model can request **several tool calls in one turn**; they run in parallel. Sometimes it requests the **same** call twice (`gpt-4o-mini` occasionally does this with `read_financials`). Nothing in the API removes the repeat, so `DedupeToolCalls` does: it keeps the first of any calls with the same tool and arguments and prints *"skipped duplicate tool call(s)"* when it drops one. Parallel calls with different arguments are kept: they are how the lead sends work to all three analysts at once.
 - In the full desk, the lead runs three of these analysts at once, each in its own context, through the `task()` tool.
 
 ---
@@ -555,7 +556,7 @@ save("03_guardrails_and_memory.ipynb", [
     md('''
 # 03 · Guardrails and memory
 
-**You'll learn:** the four things that keep an autonomous agent in bounds here: a **token budget**, a **recursion limit**, **approval gates** on chosen tools, and **filesystem permissions**, plus how **memory** persists between runs.
+**You'll learn:** the five things that keep an autonomous agent in bounds here: a **token budget**, a **recursion limit**, **approval gates** on chosen tools, **filesystem permissions** and a **duplicate-call filter**, plus how **memory** persists between runs.
 
 **Time:** about 5 minutes · **Cost:** about 1 model call · **Needs:** a key for Part 2 only.
 
@@ -564,8 +565,9 @@ save("03_guardrails_and_memory.ipynb", [
 | 1 | Setup | |
 | 2 | Token budget: stop a run that spends too much | `guardrails.py`, `progress.py` |
 | 3 | Approval gates and permissions | `agent.py` |
-| 4 | Memory: what persists between runs | `tools.py`, `memory/AGENTS.md` |
-| 5 | Recap | |
+| 4 | Duplicate tool calls | `middleware.py` |
+| 5 | Memory: what persists between runs | `tools.py`, `memory/AGENTS.md` |
+| 6 | Recap | |
 '''),
     md('''
 ---
@@ -616,7 +618,55 @@ print("can be gated:    ", sorted(GATEABLE_TOOLS))
 Permissions are separate: `FilesystemPermission` rules deny the agent's file tools any write to `/skills/` and `/memory/`. The skill can't be rewritten by the model, and memory only changes through the dedicated, gated `save_house_preference` tool (a live run once showed the model corrupting the file through a generic `edit_file`).
 
 ---
-## Part 4 · Memory: what persists between runs
+## Part 4 · Duplicate tool calls
+
+A model may request several tool calls in one reply, and sometimes repeats one exactly. `DedupeToolCalls` (`middleware.py`, attached to the lead and all three analysts) keeps the first of any identical calls, right as the model replies: before the tools run and before the approval gate, so a duplicated `publish_memo` can't ask for approval twice. Here a scripted fake model (no API key) asks for `read_financials('COST')` twice in one reply:'''),
+    code('''
+from langchain.agents import create_agent
+from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+from langchain_core.messages import AIMessage
+from langchain_core.tools import tool
+
+from middleware import DedupeToolCalls
+
+
+class ScriptedModel(GenericFakeChatModel):  # replies with a fixed script, no API call
+    def bind_tools(self, tools, **kwargs):
+        return self
+
+
+runs = []
+
+
+@tool
+def read_financials(ticker: str) -> str:
+    \"\"\"Read financials for a ticker.\"\"\"
+    runs.append(ticker)
+    return '{"revenue_usd_millions": 275235}'
+
+
+def scripted_reply():
+    # Reply 1 asks for the same call twice; reply 2 is the final answer.
+    return ScriptedModel(messages=iter([
+        AIMessage("", tool_calls=[
+            {"name": "read_financials", "args": {"ticker": "COST"}, "id": "call_1"},
+            {"name": "read_financials", "args": {"ticker": "COST"}, "id": "call_2"},  # exact repeat
+        ]),
+        AIMessage("Revenue was $275B."),
+    ]))
+
+
+for label, middleware in (("without the filter", []), ("with DedupeToolCalls", [DedupeToolCalls()])):
+    runs.clear()
+    agent = create_agent(model=scripted_reply(), tools=[read_financials], middleware=middleware)
+    agent.invoke({"messages": [{"role": "user", "content": "Analyze COST."}]})
+    print(f"{label:22} -> read_financials ran {len(runs)} time(s)")
+'''),
+    md('''
+**What to notice:** without the filter both identical calls run; with it the tool runs once and the run prints what it skipped. Only exact repeats in **one** reply are dropped: calls with different arguments (the lead's three `task()` calls) still run in parallel, and a model can still repeat a call in a later turn, e.g. to re-read a file after editing it.
+
+---
+## Part 5 · Memory: what persists between runs
 
 `memory/AGENTS.md` is loaded into the lead's context on every run. `save_house_preference` appends one bullet. Calling the tool directly (no model) shows the effect, and the cell restores the file afterwards:
 '''),
@@ -634,7 +684,7 @@ print("(restored)")
 **What to notice:** memory is just a file, which makes it easy to inspect, diff and reset (`git checkout memory/AGENTS.md`), and it's why writing to it is gated behind a person.
 
 ---
-## Part 5 · Recap
+## Part 6 · Recap
 
 | Guardrail | Where | What it prevents |
 |---|---|---|
@@ -642,6 +692,7 @@ print("(restored)")
 | recursion limit | `guardrails.py` | infinite loops |
 | approval gates | `agent.py: interrupt_on` | publishing or changing memory without a person |
 | permissions | `agent.py: FilesystemPermission` | the model rewriting its own skill or memory |
+| duplicate-call filter | `middleware.py: DedupeToolCalls` | the same tool call running twice from one reply |
 '''),
 ])
 

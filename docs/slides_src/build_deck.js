@@ -293,7 +293,7 @@ function codePanel(slide, name, px, header, lines, size = 22) {
 
   const guards = [
     ["a5_budget", "Token budget", "200K per run (a clean run ≈ 95K); the callback stops the run the moment it's crossed", COL.box, COL.boxLine],
-    ["a6_recursion", "Recursion limit", "100 graph steps (~25 turns): a cheap backstop against loops", COL.box, COL.boxLine],
+    ["a6_recursion", "Loops and repeats", "100 graph steps (~25 turns) max; a duplicated tool call in one reply runs once (middleware.py)", COL.box, COL.boxLine],
     ["a7_gates", "Approval gates", "publish_memo and save_house_preference by default; --require-approval to change", COL.orangeTint, COL.orange],
     ["a8_perms", "Permissions", "FilesystemPermission: no writes to /skills/ or /memory/ through file tools", COL.box, COL.boxLine],
   ];
@@ -302,7 +302,7 @@ function codePanel(slide, name, px, header, lines, size = 22) {
 
   s.addNotes("Clicks 1–4: when the draft is ready the lead calls publish_memo, but interrupt_on stops the run before the tool executes. " +
     "You see the memo; approve and it's written, or reject with feedback and the lead revises and asks again. Clicks 5–8: the other " +
-    "guardrails. A token budget checked after every model call; a recursion limit; approval gates on the irreversible tool and on the " +
+    "guardrails. A token budget checked after every model call; a recursion limit, plus a filter that runs a duplicated tool call once; approval gates on the irreversible tool and on the " +
     "one that changes memory; and permissions so the model can't rewrite its own skill or memory files.");
 }
 

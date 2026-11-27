@@ -162,6 +162,14 @@ Things worth knowing about for anyone extending this past a demo:
   about), and that the human-in-the-loop gates actually pause the run when
   configured to. Run with `uv run pytest` (the live-agent tests need the
   provider's key and skip cleanly without it; the rest always run).
+- **Duplicate tool calls** — models can request several tool calls in one
+  reply (the lead uses this to start all three analysts at once), and smaller
+  models sometimes repeat one exactly (`gpt-4o-mini` once asked for
+  `read_financials('COST')` twice). `middleware.py: DedupeToolCalls`, attached
+  to the lead and every subagent, keeps the first of any calls with the same
+  tool and arguments, as the model replies: before tools run and before the
+  approval gate, so a duplicated `publish_memo` can't ask for approval twice.
+  Calls with different arguments, and repeats in later turns, still run.
 - **Capability scoping** — `FilesystemPermission` denies writes to
   `/skills/` and `/memory/`, and the agent's toolset is a fixed allowlist —
   there's no dynamic tool-loading for a "capability scoping" concern to
@@ -258,6 +266,10 @@ has a single reason to change:
 - **`agent.py`** — `build_agent()`: wires up `create_deep_agent(...)`, the
   three subagent configs, the lead's system prompt, and `interrupt_on`.
   The only file that knows how the graph itself is assembled.
+- **`llm.py`** — `get_llm()`: the chat model every agent uses (Gemini by
+  default, or OpenAI), from `LLM_PROVIDER` / `LLM_MODEL`.
+- **`middleware.py`** — `DedupeToolCalls`: drops exact-duplicate tool calls
+  from a model reply before they run.
 - **`tools.py`** — the six functions the agent actually calls
   (`read_filing`, `read_news`, `read_financials`, `compute_ratios`,
   `publish_memo`, `save_house_preference`). Nothing else.
@@ -287,6 +299,7 @@ has a single reason to change:
 pyproject.toml / uv.lock            # deps (uv-managed), pytest config
 .env.example                        # LLM_PROVIDER, GEMINI_API_KEY / OPENAI_API_KEY, LLM_MODEL, LangSmith vars
 llm.py                              # get_llm(): Gemini (default) or OpenAI chat model for every agent
+middleware.py                       # DedupeToolCalls: drop exact-duplicate tool calls in one reply
 requirements.txt                    # pinned from uv.lock, for pip / Colab
 agent.py                            # create_deep_agent(...), subagent configs, interrupt_on
 tools.py                            # read_filing/read_news/read_financials/compute_ratios/publish_memo/save_house_preference

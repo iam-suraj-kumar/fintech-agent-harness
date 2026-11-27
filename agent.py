@@ -5,6 +5,7 @@ from deepagents import create_deep_agent
 from deepagents.backends import CompositeBackend, FilesystemBackend
 from deepagents.middleware.filesystem import FilesystemPermission
 from llm import get_llm
+from middleware import DedupeToolCalls
 from paths import REPO_ROOT
 
 load_dotenv(REPO_ROOT / ".env")
@@ -50,6 +51,7 @@ FILINGS_ANALYST = {
     ),
     "tools": [read_filing],
     "model": SUBAGENT_MODEL,
+    "middleware": [DedupeToolCalls()],
 }
 
 NEWS_ANALYST = {
@@ -63,6 +65,7 @@ NEWS_ANALYST = {
     ),
     "tools": [read_news],
     "model": SUBAGENT_MODEL,
+    "middleware": [DedupeToolCalls()],
 }
 
 FINANCIALS_ANALYST = {
@@ -76,6 +79,7 @@ FINANCIALS_ANALYST = {
     ),
     "tools": [read_financials, compute_ratios],
     "model": SUBAGENT_MODEL,
+    "middleware": [DedupeToolCalls()],
 }
 
 LEAD_SYSTEM_PROMPT = """You are the lead analyst at Analyst Desk, a research desk that turns a \
@@ -197,6 +201,8 @@ def build_agent(checkpointer=None, interrupt_tools=DEFAULT_INTERRUPT_TOOLS):
         # the prompt-level ban either. If this recurs, the real fix is either
         # upstream in deepagents' edit_file implementation, or a public API to
         # drop individual tools from the agent's toolset (doesn't exist yet).
+        # Drop exact-duplicate tool calls from one reply before tools or approvals run.
+        middleware=[DedupeToolCalls()],
         interrupt_on={tool: True for tool in interrupt_tools},
         checkpointer=checkpointer,
     )
