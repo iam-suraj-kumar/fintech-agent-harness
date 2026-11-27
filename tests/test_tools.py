@@ -94,3 +94,14 @@ def test_save_house_preference_strips_whitespace(tmp_path, monkeypatch):
     save_house_preference("  a preference with padding  \n")
 
     assert "- a preference with padding\n" in memory_file.read_text()
+
+
+def test_compute_ratios_reports_missing_fields_instead_of_raising():
+    # A model once passed an edited copy of the JSON; the agent must be able to recover.
+    result = compute_ratios(json.dumps({"ticker": "COST", "revenue_usd_millions": 100}))
+    assert result.startswith("Error:")
+    assert "prior_year_revenue_usd_millions" in result
+
+
+def test_compute_ratios_reports_invalid_json_instead_of_raising():
+    assert compute_ratios("not json").startswith("Error:")

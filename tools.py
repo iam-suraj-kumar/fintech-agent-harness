@@ -28,9 +28,31 @@ def read_financials(ticker: str) -> str:
     return path.read_text()
 
 
+RATIO_FIELDS = (
+    "revenue_usd_millions",
+    "prior_year_revenue_usd_millions",
+    "net_income_usd_millions",
+    "total_debt_usd_millions",
+    "total_equity_usd_millions",
+)
+
+
 def compute_ratios(financials_json: str) -> str:
-    """Compute revenue growth, net margin, and debt-to-equity from a financials JSON string."""
-    data = json.loads(financials_json)
+    """Compute revenue growth, net margin, and debt-to-equity from a financials JSON string.
+
+    Pass the JSON exactly as read_financials returned it.
+    """
+    # Return problems as text the model can read and fix, instead of raising: a live
+    # gpt-4o-mini run passed an edited copy of the JSON with fields missing, and an
+    # exception there crashed the whole run.
+    try:
+        data = json.loads(financials_json)
+    except (TypeError, ValueError) as exc:
+        return f"Error: financials_json is not valid JSON ({exc}). Pass read_financials' output unchanged."
+    missing = [field for field in RATIO_FIELDS if not isinstance(data.get(field), (int, float))]
+    if missing:
+        return (f"Error: financials_json is missing numeric field(s) {', '.join(missing)}. "
+                "Pass read_financials' output unchanged.")
     revenue = data["revenue_usd_millions"]
     prior_revenue = data["prior_year_revenue_usd_millions"]
     net_income = data["net_income_usd_millions"]

@@ -387,21 +387,36 @@ print("\\nFINDING:\\n", result["messages"][-1].text)
 ---
 ## Part 3 · Read its trace, step by step
 
-The conversation is the trace: the model's tool calls, each tool's result, and the final answer.
+The conversation is the trace. Each **model turn** is one decision: either some tool calls (a model may request several at once, run in parallel) or the final answer. Each tool call then gets its own result.
 '''),
     code('''
+from collections import Counter
+
+turn = 0
 for message in result["messages"]:
     kind = type(message).__name__
-    if getattr(message, "tool_calls", None):
-        for call in message.tool_calls:
-            print(f"{kind:12} calls {call['name']}({str(call['args'])[:80]})")
+    if kind == "AIMessage":
+        turn += 1
+        if message.tool_calls:
+            names = [call["name"] for call in message.tool_calls]
+            print(f"model turn {turn}: {len(names)} tool call(s) -> {', '.join(names)}")
+            for call in message.tool_calls:
+                print(f"    {call['name']}({str(call['args'])[:70]})")
+            repeats = [name for name, n in Counter(names).items() if n > 1]
+            if repeats:
+                print(f"    (asked for {', '.join(repeats)} more than once in the same turn)")
+        else:
+            print(f"model turn {turn}: final answer -> {message.text[:110]}...")
     elif kind == "ToolMessage":
-        print(f"{kind:12} {message.name} returned {str(message.content)[:100]}")
+        print(f"  result of {message.name}: {str(message.content)[:90]!r}")
     else:
-        print(f"{kind:12} {message.text[:120]}")
+        print(f"{kind}: {message.text[:100]}")
 '''),
     md('''
-**What to notice:** nobody told the model the order of calls; it read the tools' descriptions and chose `read_financials`, then `compute_ratios` on the result. In the full desk, the lead runs three of these at once, each in its own context, through the `task()` tool.
+**What to notice:**
+- Nobody told the model the order of calls: it read the tools' descriptions and chose `read_financials`, then `compute_ratios` on the result.
+- A model can request **several tool calls in one turn**; they run in parallel. Sometimes it requests the **same** call twice (`gpt-4o-mini` occasionally does this with `read_financials`): both run, and the duplicate only adds a little to the next call's context. It's a model quirk, not a bug. Parallel calls are worth keeping: they are how the lead sends work to all three analysts at once.
+- In the full desk, the lead runs three of these analysts at once, each in its own context, through the `task()` tool.
 
 ---
 ## Part 4 · Recap
