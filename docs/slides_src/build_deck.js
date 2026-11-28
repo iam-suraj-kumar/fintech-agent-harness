@@ -170,7 +170,84 @@ function codePanel(slide, name, px, header, lines, size = 22) {
     "and the irreversible step waits for a person.");
 }
 
-// ------------------------------------------------------------- 3 the desk
+// ------------------------------------------------------------- 3 runtime / framework / harness
+{
+  const s = pres.addSlide();
+  s.background = { color: COL.bgLight };
+  heading(s, "What’s a harness?", "three layers of agent tooling",
+    "LangChain’s docs split agent tooling into runtimes, frameworks and harnesses. Analyst Desk uses the top layer.");
+
+  const layers = [
+    ["a3_harness", "Harness", "Deep Agents", "an “opinionated, batteries-included” framework: built-in tools, prompts and subagents for long-running agents",
+      "long, multi-step tasks; you want planning, a filesystem and subagents ready-made", "Claude Agent SDK, Manus, coding CLIs", COL.blueTint, COL.blue],
+    ["a2_framework", "Framework", "LangChain", "abstractions that make it easy to start: models, tools, the agent loop, middleware",
+      "building agents quickly with standard building blocks", "CrewAI, OpenAI Agents SDK, Google ADK, LlamaIndex", COL.box, COL.boxLine],
+    ["a1_runtime", "Runtime", "LangGraph", "runs agents in production: durable execution, streaming, human-in-the-loop, persistence",
+      "fine-grained control; long-running, stateful workflows", "Temporal, Inngest", COL.box, COL.boxLine],
+  ];
+  layers.forEach(([name, layer, product, gives, when, others, fill, line], i) => box(s, name, { x: 128, y: 285 + i * 205, w: 1480, h: 192 }, {
+    title: `${layer} · ${product}`, titleSize: 32, valign: "top", margin: 18, fill, line,
+    detail: [
+      { text: "Gives you: ", bold: true, color: COL.dark }, { text: gives, br: true },
+      { text: "Use when: ", bold: true, color: COL.dark }, { text: when, br: true },
+      { text: "Others like it: ", bold: true, color: COL.dark }, { text: others },
+    ],
+  }));
+  arrow(s, "a4_axis", 1700, 870, 1700, 300, COL.blue);
+  label(s, "a4_more_built_in", "more built in", { x: 1630, y: 250, w: 200, h: 40 }, COL.blue, 22);
+  label(s, "a4_more_control", "more control", { x: 1630, y: 880, w: 200, h: 40 }, COL.muted, 22);
+  label(s, "a4_source", "Source: docs.langchain.com/oss/python/concepts/products · each layer builds on the one below",
+    { x: 128, y: 920, w: 1480, h: 40 }, COL.muted, 20);
+
+  s.addNotes("LangChain's docs describe three layers. At the bottom, a runtime like LangGraph runs agents reliably: durable " +
+    "execution, streaming, human-in-the-loop, persistence. In the middle, a framework like LangChain gives you the building blocks: " +
+    "models, tools, the agent loop. At the top, a harness like Deep Agents is opinionated and batteries-included: planning, a " +
+    "filesystem and subagents come built in. Going up you get more built in; going down you get more control. Fraud Guard was built " +
+    "on the runtime by hand; Analyst Desk uses the harness. Others in each layer: Temporal and Inngest as runtimes, CrewAI and the " +
+    "OpenAI Agents SDK as frameworks, the Claude Agent SDK and Manus as harnesses.");
+}
+
+// ------------------------------------------------------------- 4 deep agents harness
+{
+  const s = pres.addSlide();
+  s.background = { color: COL.bgAlt };
+  heading(s, "Deep Agents", "a tool-calling loop with the batteries included",
+    "create_deep_agent(...) adds planning, a virtual filesystem, subagents and memory on top of LangChain and LangGraph.");
+
+  const used = COL.green, unused = COL.muted;
+  const groups = [
+    ["a1_exec", "Execution environment", [["tools (Python functions, or MCP)", true], ["virtual filesystem + backends", true], ["filesystem permissions", true], ["code execution (sandboxes)", false], ["streaming", false]]],
+    ["a2_context", "Context management", [["skills (SKILL.md)", true], ["memory (AGENTS.md)", true], ["summarization, offloading", false], ["prompt caching", false]]],
+    ["a3_delegation", "Delegation", [["planning (write_todos)", true], ["subagents (task)", true], ["async subagents", false]]],
+    ["a4_steering", "Steering", [["human-in-the-loop (interrupt_on)", true]]],
+  ];
+  const W = 395, GAP = 28;
+  groups.forEach(([name, title, items], i) => {
+    const detail = [];
+    items.forEach(([text, isUsed], j) => detail.push({ text: (isUsed ? "✓ " : "· ") + text, color: isUsed ? used : unused, bold: isUsed, br: j < items.length - 1 }));
+    box(s, name, { x: 128 + i * (W + GAP), y: 290, w: W, h: 320 }, { title, titleSize: 28, valign: "top", margin: 18, detail, detailSize: 24,
+      fill: i === 3 ? COL.orangeTint : COL.box, line: i === 3 ? COL.orange : COL.boxLine });
+  });
+
+  box(s, "a5_legend", { x: 128, y: 650, w: 1664, h: 90 }, {
+    title: "✓ = what Analyst Desk uses. ", titleSize: 26, titleColor: COL.green, valign: "middle", margin: 16,
+    detail: [{ text: "The rest is there when a task needs it: run code in a sandbox, summarize long histories, run subagents in the background.", color: COL.dark }],
+  });
+  box(s, "a6_stack", { x: 128, y: 765, w: 1664, h: 90 }, {
+    title: "Under the hood: ", titleSize: 26, valign: "middle", margin: 16, fill: COL.blueTint, line: COL.blue,
+    detail: [{ text: "LangChain’s agent loop and middleware, running on the LangGraph runtime (checkpoints, interrupts, streaming).", color: COL.dark }],
+  });
+  label(s, "a6_source", "Source: docs.langchain.com/oss/python/deepagents/overview", { x: 128, y: 880, w: 1664, h: 36 }, COL.muted, 20);
+
+  s.addNotes("Deep Agents is LangChain's harness for complex, multi-step work. It's the same tool-calling loop as any agent framework, " +
+    "plus built-in capabilities in four groups. Execution environment: tools including MCP servers, a virtual filesystem with " +
+    "pluggable backends, permissions, sandboxed code execution, streaming. Context management: skills, memory, summarization and " +
+    "offloading of long histories, prompt caching. Delegation: planning with a to-do list, and subagents, synchronous or async. " +
+    "Steering: human-in-the-loop approvals. The green ticks are what Analyst Desk uses; the rest is available when a task needs " +
+    "it. Underneath it's LangChain's agent loop on the LangGraph runtime, which is where checkpoints and interrupts come from.");
+}
+
+// ------------------------------------------------------------- 5 the desk
 {
   const s = pres.addSlide();
   s.background = { color: COL.bgAlt };
@@ -202,7 +279,7 @@ function codePanel(slide, name, px, header, lines, size = 22) {
     "publish_memo writes the memo, but only after a person approves.");
 }
 
-// ------------------------------------------------------------- 4 deepagents primitives
+// ------------------------------------------------------------- 6 deepagents primitives
 {
   const s = pres.addSlide();
   s.background = { color: COL.bgLight };
@@ -232,7 +309,7 @@ function codePanel(slide, name, px, header, lines, size = 22) {
     "Guard each of these was an explicit node or edge; here they're arguments.");
 }
 
-// ------------------------------------------------------------- 5 one run
+// ------------------------------------------------------------- 7 one run
 {
   const s = pres.addSlide();
   s.background = { color: COL.bgAlt };
@@ -276,7 +353,7 @@ function codePanel(slide, name, px, header, lines, size = 22) {
     "the ratios come from code, and it ends with the disclaimer and no buy or sell call.");
 }
 
-// ------------------------------------------------------------- 6 human in the loop + guardrails
+// ------------------------------------------------------------- 8 human in the loop + guardrails
 {
   const s = pres.addSlide();
   s.background = { color: COL.bgLight };
@@ -306,7 +383,7 @@ function codePanel(slide, name, px, header, lines, size = 22) {
     "one that changes memory; and permissions so the model can't rewrite its own skill or memory files.");
 }
 
-// ------------------------------------------------------------- 7 code
+// ------------------------------------------------------------- 9 code
 {
   const s = pres.addSlide();
   s.background = { color: COL.bgAlt };
@@ -354,7 +431,7 @@ function codePanel(slide, name, px, header, lines, size = 22) {
     "with your decision.");
 }
 
-// ------------------------------------------------------------- 8 try it
+// ------------------------------------------------------------- 10 try it
 {
   const s = pres.addSlide();
   s.background = { color: COL.dark };
